@@ -1,6 +1,6 @@
 # ============================================================
 # 平台判定：Windows（默认） / HarmonyOS NEXT（-DCMAKE_TOOLCHAIN_FILE=cmake/OHOS.toolchain.cmake）
-# 鸿蒙构建把 D3D 后端、DXC/DXBC/DXIL 工具链、GLFW、编辑器、物理等全部裁掉，
+# 鸿蒙构建把 D3D 后端、DXC/DXIL 工具链、GLFW、编辑器、物理等全部裁掉，
 # 只留 Vulkan + Core/Scene/Asset/Render 与 01/02 两个样例。
 # ============================================================
 if(CMAKE_SYSTEM_NAME STREQUAL "OHOS" OR OHOS OR DEFINED ENV{OHOS_NDK_ROOT})
@@ -215,11 +215,11 @@ foreach(_eng HugEngineCore HugEngineRHI HugEngineReflect HugEngineShader HugEngi
 endforeach()
 
 # Shader 编译相关目标统一收进 "CompileShader" 目录
-#   CompileShaders*      ：slangc 批量编译（SPIR-V / DXIL / DXBC）
+#   CompileShaders*      ：slangc 批量编译（SPIR-V / DXIL）
 #   AuditShaderBindings  ：着色器绑定对账
 #   ShaderToDxil*        ：HLSL 补丁工具与其单测（Tools/ShaderToDxil）
 # 放在 Engine 循环之后，确保这里的归属覆盖前面可能设置过的 FOLDER。
-foreach(_shader_target CompileShaders CompileShadersDxil CompileShadersDxbc AuditShaderBindings
+foreach(_shader_target CompileShaders CompileShadersDxil AuditShaderBindings
                        ShaderToDxil)
     if(TARGET ${_shader_target})
         set_target_properties(${_shader_target} PROPERTIES FOLDER "CompileShader")

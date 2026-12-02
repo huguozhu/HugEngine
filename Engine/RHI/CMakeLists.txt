@@ -136,7 +136,6 @@ endif()
         huge_source_group(${RHI_D3D12_SOURCES})
 
         # 需要 DXGI / D3D12 的导入库。d3d12.lib 与 dxgi.lib 在 Windows SDK 里。
-        # d3dcompiler 提供 D3DReflect（从 DXIL 反射输入签名与绑定信息）
         target_link_libraries(HugEngineRHI PUBLIC d3d12 dxgi dxguid)
 
         # DXC：DXIL 反射（IDxcUtils::CreateReflection）需要 dxcompiler。

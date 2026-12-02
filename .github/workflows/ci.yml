@@ -58,7 +58,7 @@ jobs:
         if: matrix.config == 'Debug'
         run: cmake --build Build --config Debug --target OhosStubCheck
 
-      # 契约对账：146 个入口 × 3 后端（Vulkan / DX12 / DX11）各跑一次 slangc 反射，
+      # 契约对账：146 个入口 × 2 后端（Vulkan / DX12）各跑一次 slangc 反射，
       # 与 ShaderTypes/GPUBindings.slang 的 kGPUBinding_* 以及 RHI/Types.h 的镜像比对。
       # 只在 Debug 下跑一次（与配置无关，省一半时间）。
       - name: Shader binding audit
