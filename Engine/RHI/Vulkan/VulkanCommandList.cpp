@@ -1394,7 +1394,15 @@ void VulkanCommandList::BuildBLAS(IRHIAccelerationStructure* blas, IRHIBuffer* s
     buildInfo.dstAccelerationStructure  = vkBLAS->GetHandle();
     buildInfo.geometryCount             = static_cast<u32>(vkGeometries.size());
     buildInfo.pGeometries               = vkGeometries.data();
-    buildInfo.scratchData.deviceAddress = vkScratch->GetDeviceAddress();
+    // 【对齐】VkAccelerationStructureBuildGeometryInfoKHR::scratchData 必须按
+    // minAccelerationStructureScratchOffsetAlignment 对齐（本机为 128）；缓冲本身按
+    // size + alignment - 1 分配（见 RTPass），因此这里上取整不会越界。
+    {
+        u64 align = m_VulkanDevice->GetCaps().minASScratchAlignment;
+        if (align == 0) align = 1;
+        buildInfo.scratchData.deviceAddress =
+            (vkScratch->GetDeviceAddress() + align - 1) & ~(align - 1);
+    }
 
     VkAccelerationStructureBuildRangeInfoKHR* pRangeInfos = rangeInfos.data();
     rt.cmdBuildAS(cb, 1, &buildInfo, &pRangeInfos);
@@ -1431,7 +1439,12 @@ void VulkanCommandList::BuildTLAS(IRHIAccelerationStructure* tlas, IRHIBuffer* s
     buildInfo.dstAccelerationStructure  = vkTLAS->GetHandle();
     buildInfo.geometryCount             = 1;
     buildInfo.pGeometries               = &geoInfo;
-    buildInfo.scratchData.deviceAddress = vkScratch->GetDeviceAddress();
+    {
+        u64 align = m_VulkanDevice->GetCaps().minASScratchAlignment;
+        if (align == 0) align = 1;
+        buildInfo.scratchData.deviceAddress =
+            (vkScratch->GetDeviceAddress() + align - 1) & ~(align - 1);
+    }
 
     VkAccelerationStructureBuildRangeInfoKHR range{};
     range.primitiveCount  = instanceCount;

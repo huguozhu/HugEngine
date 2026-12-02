@@ -16,10 +16,10 @@ bool ShadowSystem::Initialize(rhi::IRHIDevice* device,u32,u32){
     {
         rhi::DescriptorSetLayoutDesc shadowLayoutDesc;
         shadowLayoutDesc.bindings = {
-            { rhi::kBindingShadowObjects, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex },
+            { rhi::kBindingShadowObjects, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex | rhi::kStageMaskMesh },
             // 【T10】MS 变体要按 SRV 读顶点/索引（IA 版不用这两条；多出来的绑定对 IA 管线无害）
-            { 27, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex },
-            { 28, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex },
+            { 27, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex | rhi::kStageMaskMesh },
+            { 28, rhi::DescriptorType::StorageBuffer, 1, rhi::kStageMaskVertex | rhi::kStageMaskMesh },
         };
         m_ShadowObjLayout = device->CreateDescriptorSetLayout(shadowLayoutDesc);
         for (u32 i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)

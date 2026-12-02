@@ -103,9 +103,13 @@ bool RTPass::Initialize(rhi::IRHIDevice* device,
 
     // 4. 分配 TLAS Scratch Buffer + Instance Buffer
     rhi::ASBuildSizes tlasSizes = device->GetTLASBuildSizes(m_MaxInstanceCount);
+    // 【对齐】scratch 设备地址要按 minAccelerationStructureScratchOffsetAlignment 上取整，
+    // 缓冲多留 align-1 字节，避免“对齐后越过缓冲尾部”。
+    const u64 asScratchAlign = device->GetCaps().minASScratchAlignment
+                                 ? device->GetCaps().minASScratchAlignment : 1u;
     {
         rhi::BufferDesc sb;
-        sb.size  = tlasSizes.buildScratchSize;
+        sb.size  = tlasSizes.buildScratchSize + asScratchAlign - 1;
         // RayTracingScratch：告诉后端这是构建临时缓冲（D3D12 要求 DEFAULT 堆 + UAV，不可映射），
         // 与下面只被 GPU 读取的实例缓冲区分开（见 Engine/RHI/RHI/Types.h 的注释）
         sb.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::AccelerationStruct
@@ -362,9 +366,12 @@ void RTPass::BuildAS(rhi::IRHICommandList* cmd, const FrameSceneSnapshot& snapsh
         }
 
         // 分配/重分配 Scratch Buffer
-        if (!entry.scratchBuffer || entry.scratchBuffer->GetSize() < sizes.buildScratchSize) {
+        const u64 asScratchAlign = m_Device->GetCaps().minASScratchAlignment
+                                     ? m_Device->GetCaps().minASScratchAlignment : 1u;
+        const u64 scratchBytes = sizes.buildScratchSize + asScratchAlign - 1;
+        if (!entry.scratchBuffer || entry.scratchBuffer->GetSize() < scratchBytes) {
             rhi::BufferDesc sb;
-            sb.size  = sizes.buildScratchSize;
+            sb.size  = scratchBytes;
             // 同上：构建临时缓冲（D3D12 下必须是 DEFAULT 堆 + ALLOW_UNORDERED_ACCESS）
             sb.usage = rhi::BufferUsage::Storage | rhi::BufferUsage::AccelerationStruct
                      | rhi::BufferUsage::RayTracingScratch;
