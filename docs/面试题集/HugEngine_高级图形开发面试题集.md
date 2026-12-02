@@ -347,7 +347,7 @@
 
 ### 题 22：Bindless 资源与 GPU Work Graph
 
-**题目**：HugEngine 的 `GPUWorkGraph` 实现了完全在 GPU 侧的渲染任务图调度。请回答：
+**题目**：HugEngine 曾有一个 `GPUWorkGraph` 软件模拟框架（2026-12 已作为死代码删除，本题仅作历史参考）。请回答：
 
 1. Bindless 资源（`VK_EXT_descriptor_indexing`）与 Work Graph 有什么关系？为什么 Work Graph 需要 Bindless？
 2. `NonUniformResourceIndex` 在 SPIR-V 中的作用是什么？为什么需要它？

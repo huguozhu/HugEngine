@@ -207,7 +207,7 @@ Work Graph 概念（Cull → Draw → PostProcess）：
 推荐先用软件模拟路径实现核心概念，后续根据硬件支持情况接入原生 API。
 
 改动点：
-- 新增 `GPUWorkGraph` 基础设施类
+- ~~新增 `GPUWorkGraph` 基础设施类~~（2026-12 已删除）
 - 定义 Node 类型：`Entry` / `Compute` / `Draw`
 - 实现 GPU 端 Record 传递（buffer 队列 + 原子计数器）
 - 与 GPUCulling 集成：Cull Node → Draw Node
@@ -232,8 +232,8 @@ Work Graph 概念（Cull → Draw → PostProcess）：
 | `Engine/Shader/Shaders/Culling/PersistentCull.comp.slang` | M2 | 持久化线程组剔除 Shader |
 | `Engine/Shader/Shaders/DGC_Generate.comp.slang` | M3 | DGC 命令序列生成 Compute Shader |
 | `Engine/RHI/DGC/` | M3 | DGC 抽象层（类似 RT 目录结构） |
-| `Engine/Render/Pipeline/GPUWorkGraph.h` | M3 | GPU Work Graph 基础设施 |
-| `Engine/Render/Pipeline/GPUWorkGraph.cpp` | M3 | GPU Work Graph 实现 |
+| ~~`Engine/Render/Pipeline/GPUWorkGraph.h`~~ | M3 | 已删除（死代码） |
+| ~~`Engine/Render/Pipeline/GPUWorkGraph.cpp`~~ | M3 | 已删除（死代码） |
 
 ### 修改文件
 

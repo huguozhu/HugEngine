@@ -145,7 +145,7 @@ Lighting 与后处理链。
 | VK_EXT_mesh_shader | ✅ | Nanite Cluster 硬光栅 | Nanite | 启用：`Engine/RHI/Vulkan/VulkanDevice.cpp:460`（`meshFeature.meshShader = VK_TRUE`）、`:464`；管线：`Engine/RHI/Vulkan/VulkanPipeline.cpp:485-486`；RHI 描述：`Engine/RHI/RHI/MeshShader.h:18` `MeshPipelineStateDesc`、`Engine/RHI/RHI/Shader.h:64` `ShaderBytecode* meshShader`；已在用 shader：`Engine/Shader/Shaders/GBuffer/GBuffer.mesh.slang`、`Engine/Shader/Shaders/Utility/Triangle.mesh.slang` |
 | GPU Culling (Hi-Z + Two-Phase + PTG) | ✅ | Nanite Instance/Cluster 剔除 | Nanite | `Engine/Render/Pipeline/GPUCulling.h:32`、`GPUCulling.cpp:434` `DispatchPhase1`、`:549` `DispatchPhase2`、`:478` `BuildHiZPyramid`、`:630` `InitializePTG`、`:701` `SignalPTG`；shader：`Engine/Shader/Shaders/Culling/{GPUCull,GPUCull_Phase1,GPUCull_TwoPhase,HiZDownsample,PersistentCull}.comp.slang` |
 | VK_EXT_device_generated_commands | ✅ | Nanite 间接绘制生成 | Nanite | 启用：`Engine/RHI/Vulkan/VulkanDevice.cpp:503,508`；函数加载：`Engine/RHI/Vulkan/VulkanDevice_MeshShader.cpp:139-141`；封装：`Engine/RHI/Vulkan/VulkanDGC.h:14,25,27,39`、`VulkanDGC.cpp`；执行入口：`Engine/RHI/Vulkan/VulkanCommandList.cpp:397`；RHI 抽象：`Engine/RHI/RHI/CommandList.h:124` |
-| GPU WorkGraph (软件模拟) | ✅ | Nanite 剔除链 → Draw 链 | Nanite | `Engine/Render/Pipeline/GPUWorkGraph.h:9`（自述"软件模拟框架"）、`GPUWorkGraph.cpp:71` `AddNode`、`:294` `Execute`；默认 Entry shader `Engine/Shader/Shaders/Utility/WorkGraph_Entry.comp.slang`；caps `Engine/RHI/RHI/Types.h:295` |
+| GPU WorkGraph (软件模拟) | ❌ 已删除 | — | — | 2026-12 作为死代码整体删除（含 `GPUWorkGraph.{h,cpp}`、`WorkGraph_Entry.comp.slang` 与 `supportsWorkGraphs` 能力位） |
 | Bindless Textures | ✅ | Surface Cache Atalas、Nanite 材质 | Lumen（Surface Cache Atalas）+ Nanite（材质） | `Engine/RHI/RHI/Bindless.h:22` `IRHIBindlessHeap::RegisterTexture`；`Engine/RHI/RHI/Types.h:25` `kDescSetMaterial`、`:30-32` `kBindingBindlessTextures/Samplers/SSBO` |
 | AsyncCompute | ✅ | SDF 更新、Surface Cache 更新 | **Lumen** | `Engine/Render/RenderGraph.cpp:447,500` `ExecuteWithAsyncCompute`；`Engine/Render/Pipeline/DeferredPipeline.cpp:610`（`HasAsyncComputeQueue()`）；caps `Engine/RHI/RHI/Types.h:303` |
 | DDGI (探针 GI) | ✅ | 升级为 Radiance Cache | **Lumen** | `Engine/Render/GI/DDGIProvider.h:21`、`Engine/Render/GI/DDGITracePass.h`、`Engine/Render/GI/GI_DDGI.{h,cpp}` |
@@ -2104,7 +2104,7 @@ python Tools/NanitePreprocess/NanitePreprocess.py --input Content/gltf/Sponza/gl
 | 设计文档假设可复用 | 代码实况（证据） | 对模块设计的影响 |
 |---|---|---|
 | GPU 驱动"剔除 → 间接绘制"链（§2.1） | `GPUCulling::Dispatch` 末尾把可见计数**清零**（`GPUCulling.cpp:427`；`SignalPTG` 同 `:738`）；`GBufferRenderer_GPU` 的间接分支要求 `visCount>0`（`:78`）⇒ CPU/GPU **两种模式都退化为逐物体 `DrawIndexed`**，且回退分支不做可见性过滤；唯一真在跑的 GPU 驱动绘制是实例化网格（`InstanceCuller.cpp:200-206`） | 模块**自建**计数/间接链（任务 3），不依赖既有链 |
-| GPU WorkGraph 承载剔除→绘制（§2.1） | **死代码**：`GPUWorkGraph` 只出现在自身 .h/.cpp，无任何管线成员或调用点 | 模块**不用** WorkGraph（任务 3 用普通 compute + `DrawIndexedIndirectCount`） |
+| GPU WorkGraph 承载剔除→绘制（§2.1） | **已删除**：2026-12 作为死代码移除 | 模块**不用** WorkGraph（任务 3 用普通 compute + `DrawIndexedIndirectCount`） |
 | mesh shader 处理大 cluster（§2.1） | **桩**：`GBuffer.mesh.slang:30-31` 直接 `SetMeshOutputCounts(0,0)`；`PipelineStateDesc::meshShader` 在 Vulkan 后端存在（`VulkanPipeline.cpp:485-486`）但**从未创建 mesh PSO** | N4 之前必须先真正接入（任务 6） |
 | GPUScene（128B/对象）作实例剔除输入（§2.2） | 有，但与渲染用的 `GPUObjectData`（**208B**，断言 `Material.h:52`，上限 1024）是**两套不同步的对象缓冲**（`GPUScene.h:40`，上限 2048） | 实例剔除沿用 `GPUSceneObject` 契约（任务 13），材质字段沿用 208B（任务 19） |
 | DGC 间接绘制生成（§2.1） | 有，但门控默认关（`cvDGC_Enable=0`）且位于上述**不可达分支**内 | 暂不用 DGC（任务 3 用传统间接 count） |
