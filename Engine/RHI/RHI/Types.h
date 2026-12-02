@@ -341,7 +341,6 @@ struct DeviceCaps {
     bool    supportsBackBufferStorageImage = false;
     bool    supportsMeshShaders    = false;
     bool    supportsGraphicsPipelineLibrary = false;  // VK_EXT_graphics_pipeline_library fast-link
-    bool    supportsWorkGraphs     = false;
     bool    supportsVRS            = false;
     bool    supportsSER            = false;  // Shader Execution Reordering
     bool    supportsOMM            = false;  // Opacity Micromaps

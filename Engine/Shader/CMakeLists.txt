@@ -182,7 +182,6 @@ elseif(SLANGC)
         "${SHADER_DIR}/Lumen/Lumen_FarFieldCompare.comp.slang"
         "${SHADER_DIR}/Lumen/Lumen_FarFieldMerge.comp.slang"
         # Utility
-        "${SHADER_DIR}/Utility/WorkGraph_Entry.comp.slang"
         "${SHADER_DIR}/Utility/TestClear.comp.slang"
         # Particles
         "${SHADER_DIR}/Particles/ParticleInit.comp.slang"
