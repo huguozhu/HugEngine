@@ -211,7 +211,7 @@ public:
             m_Device->DestroyPipelineStateHandle(m_PSO);
             m_PSO = {};
             HE_CORE_INFO("GBufferRenderer: T11 —— 已销毁 GBuffer 的 IA PSO"
-                         "（几何只走 Nanite 硬光栅；D3D11/无 MS 设备不会走到这里）");
+                         "（几何只走 Nanite 硬光栅；无 MS 设备不会走到这里）");
         } else if (!skip && !m_PSO.IsValid() && m_Device != nullptr) {
             // 【资源来源切换】从 Nanite 离线资产切回 glTF 原始资源时，IA PSO 已被 T11 销毁
             //   ⇒ 必须在这里重建（layout / 描述符集仍在，只重建 PSO）。

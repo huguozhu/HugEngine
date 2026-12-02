@@ -298,7 +298,7 @@ struct NaniteSettings {
     // 0 ⇒ 保留 IA（对照实验用）。
     // 【为什么默认改成 1】T11 的验收口径是"有资产 + 支持 MS 的设备**不再建** IA PSO"，
     //   默认 0 等于"机制具备但从不生效"。回退条件仍由 `supportsMeshShaders` 把住：
-    //   D3D11 / 无 MS 的移动端自动继续走 IA，不受影响。
+    //   无 MS 的移动端自动继续走 IA，不受影响。
     bool removeIaPso = true;
 
     // ── 【B1】簇级自投影（cfg 键 `nanite_shadow_caster`，默认 1）──

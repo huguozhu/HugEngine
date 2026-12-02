@@ -16,10 +16,10 @@
 // SPIR-V 嵌入头文件
 #include "GBuffer.vert.spv.h"
 #include "GBuffer.vert.dxil.h"
-#include "GBuffer.vert.dxbc.h"
+
 #include "GBuffer.frag.spv.h"
 #include "GBuffer.frag.dxil.h"
-#include "GBuffer.frag.dxbc.h"
+
 // 【P9】网格着色器版 GBuffer（DXIL 由 Engine/Shader/CMakeLists.txt 的 ms_6_6 分支生成）
 #include "GBuffer.mesh.spv.h"
 #include "GBuffer.mesh.dxil.h"
@@ -238,14 +238,12 @@ bool GBufferRenderer::CreateIaPso(rhi::IRHIDevice* device) {
     gbVS.dxil.assign(std::begin(k_GBuffer_vert_dxil), std::end(k_GBuffer_vert_dxil));
     gbVS.dxil.assign(std::begin(k_GBuffer_vert_dxil), std::end(k_GBuffer_vert_dxil));
     gbVS.dxil.assign(std::begin(k_GBuffer_vert_dxil), std::end(k_GBuffer_vert_dxil));
-    gbVS.dxbc.assign(std::begin(k_GBuffer_vert_dxbc), std::end(k_GBuffer_vert_dxbc));
     gbVS.entryPoint = "main";
     gbFS.stage = rhi::ShaderStage::Pixel;
     gbFS.spirv = k_GBuffer_frag_spv;
     gbFS.dxil.assign(std::begin(k_GBuffer_frag_dxil), std::end(k_GBuffer_frag_dxil));
     gbFS.dxil.assign(std::begin(k_GBuffer_frag_dxil), std::end(k_GBuffer_frag_dxil));
     gbFS.dxil.assign(std::begin(k_GBuffer_frag_dxil), std::end(k_GBuffer_frag_dxil));
-    gbFS.dxbc.assign(std::begin(k_GBuffer_frag_dxbc), std::end(k_GBuffer_frag_dxbc));
     gbFS.entryPoint = "main";
 
     // 顶点布局
@@ -303,7 +301,7 @@ bool GBufferRenderer::CreateIaPso(rhi::IRHIDevice* device) {
 void GBufferRenderer::CreatePSO(rhi::IRHIDevice* device) {
     // 【T11】几何只走 Nanite 硬光栅时**不建**这条 IA 管线：少一条与 MS 路线并行的入口，
     //   也就少一处"两条路径都能写 GBuffer、覆盖率口径却不同"的隐患。
-    //   回退设备（D3D11 / 无 MS）不会走到这里 —— 门面按 `supported + asset` 决定是否置位。
+    //   回退设备（无 MS）不会走到这里 —— 门面按 `supported + asset` 决定是否置位。
     if (m_SkipIaPipeline) {
         HE_CORE_INFO("GBufferRenderer: T11 —— 跳过 GBuffer 的 IA PSO 创建（几何由 Nanite 硬光栅写入）");
         return;

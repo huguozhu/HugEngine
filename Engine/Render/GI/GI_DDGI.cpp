@@ -6,7 +6,7 @@
 #include "Subsystem/RenderSubsystem.h"
 #include "DDGI.comp.spv.h"
 #include "DDGI.comp.dxil.h"
-#include "DDGI.comp.dxbc.h"
+
 #include <cstring>
 #include <cstdio>
 
@@ -130,7 +130,7 @@ bool GI_DDGI::Initialize(rhi::IRHIDevice* device, u32 width, u32 height) {
 
     // 可选输入的占位（RSM、光追射线辐射度、Screen Probe）：功能未启用时着色器按标志位不采样它们，
     // 但描述符仍要指向有效资源 —— 只要着色器静态引用了某个 binding，未写入的描述符就是非法的
-    // （D3D11 下按空资源绑定并告警；Vulkan 要求静态使用的描述符必须有效）。启用时由
+    // 。启用时由
     // SetRSM / SetTracedRadiance / SetScreenProbeInput 覆盖
     {
         u8 black[4] = { 0, 0, 0, 0 };
@@ -175,7 +175,6 @@ bool GI_DDGI::Initialize(rhi::IRHIDevice* device, u32 width, u32 height) {
     cs.dxil.assign(std::begin(k_DDGI_comp_dxil), std::end(k_DDGI_comp_dxil));
     cs.dxil.assign(std::begin(k_DDGI_comp_dxil), std::end(k_DDGI_comp_dxil));
     cs.dxil.assign(std::begin(k_DDGI_comp_dxil), std::end(k_DDGI_comp_dxil));
-    cs.dxbc.assign(std::begin(k_DDGI_comp_dxbc), std::end(k_DDGI_comp_dxbc));
     cs.entryPoint = "main";
 
     rhi::PipelineStateDesc psoDesc;

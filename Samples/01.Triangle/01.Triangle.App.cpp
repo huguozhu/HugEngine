@@ -17,10 +17,10 @@
 
 #include "Triangle.vert.spv.h"
 #include "Triangle.vert.dxil.h"
-#include "Triangle.vert.dxbc.h"
+
 #include "Triangle.frag.spv.h"
 #include "Triangle.frag.dxil.h"
-#include "Triangle.frag.dxbc.h"
+
 #include "RT_Triangle.rgen.spv.h"
 #include "RT_Triangle.rgen.dxil.h"
 #include "RT_Background.rmiss.spv.h"
@@ -29,14 +29,14 @@
 #include "Triangle.mesh.dxil.h"
 #include "TriangleMesh.frag.spv.h"
 #include "TriangleMesh.frag.dxil.h"
-#include "TriangleMesh.frag.dxbc.h"
+
 // RT 写离屏纹理后，用全屏拷贝着色器贴回后缓冲（D3D12 后缓冲不能当 UAV）
 #include "Fullscreen.vert.spv.h"
 #include "Fullscreen.vert.dxil.h"
-#include "Fullscreen.vert.dxbc.h"
+
 #include "FullscreenCopy.frag.spv.h"
 #include "FullscreenCopy.frag.dxil.h"
-#include "FullscreenCopy.frag.dxbc.h"
+
 #include "imgui.h"
 
 #include <cstdlib>
@@ -56,7 +56,6 @@ std::vector<rhi::Backend> AvailableBackends() {
     list.push_back(rhi::Backend::Vulkan);
 #if defined(_WIN32)
     list.push_back(rhi::Backend::D3D12);
-    list.push_back(rhi::Backend::D3D11);
 #endif
     return list;
 }
@@ -65,7 +64,6 @@ const char* BackendName(rhi::Backend b) {
     switch (b) {
         case rhi::Backend::Vulkan: return "Vulkan";
         case rhi::Backend::D3D12:  return "D3D12";
-        case rhi::Backend::D3D11:  return "D3D11";
         default:                   return "Unknown";
     }
 }
@@ -219,9 +217,9 @@ bool App::Initialize(Engine& engine, rhi::Backend backend, const Options& opt) {
     });
 
     rhi::ShaderBytecode vertShader = rhi::MakeShaderBytecode(
-        rhi::ShaderStage::Vertex, k_Triangle_vert_spv, k_Triangle_vert_dxil, k_Triangle_vert_dxbc, "main");
+        rhi::ShaderStage::Vertex, k_Triangle_vert_spv, k_Triangle_vert_dxil, "main");
     rhi::ShaderBytecode fragShader = rhi::MakeShaderBytecode(
-        rhi::ShaderStage::Pixel, k_Triangle_frag_spv, k_Triangle_frag_dxil, k_Triangle_frag_dxbc, "main");
+        rhi::ShaderStage::Pixel, k_Triangle_frag_spv, k_Triangle_frag_dxil, "main");
 
     g.pipeline = g.device->CreatePipelineState({
         .vertexShader = &vertShader, .pixelShader = &fragShader,
@@ -307,10 +305,9 @@ bool App::Initialize(Engine& engine, rhi::Backend backend, const Options& opt) {
         // ---- 全屏拷贝（RT 离屏目标 → 后缓冲）----
         if (g.rtRenderable) {
             rhi::ShaderBytecode fsVert = rhi::MakeShaderBytecode(
-                rhi::ShaderStage::Vertex, k_Fullscreen_vert_spv, k_Fullscreen_vert_dxil, k_Fullscreen_vert_dxbc, "main");
+                rhi::ShaderStage::Vertex, k_Fullscreen_vert_spv, k_Fullscreen_vert_dxil, "main");
             rhi::ShaderBytecode fsFrag = rhi::MakeShaderBytecode(
-                rhi::ShaderStage::Pixel, k_FullscreenCopy_frag_spv, k_FullscreenCopy_frag_dxil,
-                k_FullscreenCopy_frag_dxbc, "main");
+                rhi::ShaderStage::Pixel, k_FullscreenCopy_frag_spv, k_FullscreenCopy_frag_dxil, "main");
 
             rhi::DescriptorSetLayoutDesc bdesc;
             bdesc.bindings = {{ 0, rhi::DescriptorType::CombinedImageSampler, 1, rhi::kStageMaskFragment }};
@@ -345,12 +342,11 @@ bool App::Initialize(Engine& engine, rhi::Backend backend, const Options& opt) {
 
     // ---- Mesh Shader 路径 ----
     if (g.meshSupported) {
-        // 网格着色器只有 SPIR-V / DXIL（D3D11 不支持网格着色器，故无 DXBC）
+        // 网格着色器只有 SPIR-V / DXIL
         rhi::ShaderBytecode msShader = rhi::MakeShaderBytecode(
             rhi::ShaderStage::Mesh, k_Triangle_mesh_spv, k_Triangle_mesh_dxil, "main");
         rhi::ShaderBytecode msFrag = rhi::MakeShaderBytecode(
-            rhi::ShaderStage::Pixel, k_TriangleMesh_frag_spv, k_TriangleMesh_frag_dxil,
-            k_TriangleMesh_frag_dxbc, "main");
+            rhi::ShaderStage::Pixel, k_TriangleMesh_frag_spv, k_TriangleMesh_frag_dxil, "main");
         // 【必须用 .meshShader，不能塞进 .vertexShader】RHI 的 mesh 管线分支按
         // `desc.meshShader` 判定；塞进 vertexShader 会走传统 IA 管线，
         // vkCreateGraphicsPipelines 报 "pName not found for VK_SHADER_STAGE_VERTEX_BIT"，

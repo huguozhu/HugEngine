@@ -153,7 +153,7 @@ public:
     void                SetNaniteSettings(const NaniteSettings& s) {
         m_Nanite.SetSettings(s);
         // 【T11】几何只走 Nanite 硬光栅 ⇒ 不再建 GBuffer 的 IA 管线。
-        //   不满足（D3D11 / 无 MS 的移动端）⇒ 保持 IA 管线，回退路径不受影响。
+        //   不满足（无 MS 的移动端）⇒ 保持 IA 管线，回退路径不受影响。
         const bool msOk = m_Device != nullptr && m_Device->GetCaps().supportsMeshShaders;
         // 【B 健壮性】Nanite 必须**至少有一条光栅路径**才允许让既有 IA 管线让位：
         //   软/硬都关掉时模块根本不写 GBuffer（也不清屏），若此时还销毁 IA PSO，

@@ -30,7 +30,6 @@ const char* BackendName(rhi::Backend b) {
     switch (b) {
         case rhi::Backend::Vulkan: return "Vulkan";
         case rhi::Backend::D3D12:  return "D3D12";
-        case rhi::Backend::D3D11:  return "D3D11";
         default:                   return "Unknown";
     }
 }
@@ -45,7 +44,6 @@ rhi::Backend BackendFromName(const char* name) {
     }
     if (std::strcmp(lower, "vulkan") == 0) return rhi::Backend::Vulkan;
     if (std::strcmp(lower, "d3d12") == 0 || std::strcmp(lower, "dx12") == 0) return rhi::Backend::D3D12;
-    if (std::strcmp(lower, "d3d11") == 0 || std::strcmp(lower, "dx11") == 0) return rhi::Backend::D3D11;
     return rhi::Backend::Count;
 }
 
