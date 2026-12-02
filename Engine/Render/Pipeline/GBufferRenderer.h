@@ -59,9 +59,6 @@ struct GBufferContext {
     rhi::IRHIPipelineState* pso     = nullptr;
     rhi::DescriptorSetHandle descSet = rhi::kInvalidSet;
 
-    /// 【P9】网格着色器版 GBuffer 管线（`HE_GBUFFER_MESH=1` 时非空）。
-    /// 非空 = 本帧的逐物体绘制改用 `DrawMeshTasks` + 合批几何 SSBO（见 GBuffer.mesh.slang）。
-    rhi::IRHIPipelineState* meshPso = nullptr;
 
     // Per-frame ObjectBuffer（每帧由外部设置）
     rhi::IRHIBuffer* objectBuffer = nullptr;
@@ -225,8 +222,6 @@ public:
     [[nodiscard]] bool IsIaPipelineSkipped() const { return m_SkipIaPipeline; }
     /// 【资源来源切换】按当前布局重建 IA PSO（layout/描述符集必须已存在）。
     bool EnsureIaPipeline();
-    /// 【P9】网格着色器版 GBuffer 管线（未开启 / 设备不支持时为空）
-    rhi::IRHIPipelineState*       GetMeshPSO()       const { return ResP(m_MeshPSO); }
     rhi::DescriptorSetLayoutHandle GetLayout()       const { return m_Layout; }
     rhi::DescriptorSetHandle       GetDescriptorSet() const { return m_Set; }
 
@@ -252,9 +247,6 @@ private:
     rhi::RHIPipelineStateHandle m_PSO{};   // A-3：句柄持有
     bool m_SkipIaPipeline = false;   // T11：跳过 IA 几何管线
     rhi::IRHIDevice* m_Device = nullptr;   // T11：延迟移除 IA 管线时需要它来销毁句柄
-    /// 【P9】网格着色器版 GBuffer 管线（`GBuffer.mesh.slang` + 同一个 GBuffer.frag）。
-    /// 只在 `HE_GBUFFER_MESH=1`、D3D12 后端、设备支持网格着色器时创建。
-    rhi::RHIPipelineStateHandle m_MeshPSO{};
     rhi::DescriptorSetLayoutHandle m_Layout = rhi::kInvalidLayout;
     rhi::DescriptorSetHandle       m_Set    = rhi::kInvalidSet;
 

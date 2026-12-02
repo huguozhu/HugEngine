@@ -19,7 +19,6 @@
 #include "PBR.frag.spv.h"
 #include "PBR.frag.dxil.h"
 
-#include "GBuffer.mesh.spv.h"
 #include "AntiAliasing/AA_None.h"
 #include "AntiAliasing/AA_FXAA.h"
 

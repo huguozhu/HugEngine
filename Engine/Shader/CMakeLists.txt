@@ -254,7 +254,6 @@ elseif(SLANGC)
     # Mesh Shader 着色器（.mesh / .task）
     # 命名约定: EffectName.mesh.slang (Mesh), EffectName.task.slang (Amplification/Task)
     set(MESH_SLANG
-        "${SHADER_DIR}/GBuffer/GBuffer.mesh.slang"
         "${SHADER_DIR}/Utility/Triangle.mesh.slang"
         # Nanite（虚拟几何模块）——§14.8 任务 6：真正输出图元（SetMeshOutputCounts(4,2)）
         # 的最小 mesh shader，用于把 `PipelineStateDesc::meshShader` 这条路径接进 PSO。
@@ -423,7 +422,7 @@ elseif(SLANGC)
     # Slang stage 映射: mesh→mesh, task→task (Amplification Shader = Task Shader in Vulkan)
     foreach(SRC ${MESH_SLANG})
         get_filename_component(FNAME ${SRC} NAME)
-        string(REGEX REPLACE "\\.slang$" "" NAME "${FNAME}")         # GBuffer.mesh
+        string(REGEX REPLACE "\\.slang$" "" NAME "${FNAME}")
         string(REGEX MATCH "mesh|task" MS_STAGE "${NAME}")
         set(SPV "${SPV_OUT_DIR}/${NAME}.spv")
         if(MS_STAGE STREQUAL "mesh")
@@ -503,9 +502,6 @@ elseif(SLANGC)
         # 网格 / 任务着色器（*.mesh.slang / *.task.slang）：入口与 SPIR-V 一致为 main，
         # dxc 目标分别为 ms_6_6 / as_6_6（任务着色器在 D3D12 叫放大着色器）
         foreach(SRC ${MESH_SLANG})
-            # 【P9】GBuffer.mesh 已从桩补齐（从 Storage Buffer 读顶点、输出顶点/图元），
-            # 不再是"未写任何输出"的桩，正常生成 ms_6_6 DXIL（GBufferRenderer 建
-            # `GBufferMesh` 网格管线时消费它）。
             if(SRC MATCHES "\\.task\\.slang$")
                 list(APPEND _dxil_pairs "${SRC}|main|amplification|as")
             else()

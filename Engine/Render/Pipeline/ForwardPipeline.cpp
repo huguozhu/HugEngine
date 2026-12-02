@@ -38,7 +38,6 @@ he::CVar<bool> cvLightPhysicalUnits("r.Light.PhysicalUnits", false,
 #include "RHI/ThreadAffinity.h"   // MTCR：worker 录制次级命令缓冲需声明录制者角色（两级归属）
 #include "PBR.vert.spv.h"
 #include "PBR.frag.spv.h"
-#include "GBuffer.mesh.spv.h"
 #include "AntiAliasing/AA_None.h"
 #include "AntiAliasing/AA_FXAA.h"
 
