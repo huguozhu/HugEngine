@@ -10,10 +10,6 @@
 #if defined(HE_RHI_D3D12)
 #include "D3D12/D3D12Device.h"
 #endif
-#if defined(HE_RHI_D3D11)
-#include "D3D11/D3D11Device.h"
-#endif
-
 namespace he::rhi {
 
 // Singleton accessor
@@ -58,7 +54,6 @@ const char* GetBackendName(Backend backend) {
     switch (backend) {
         case Backend::Vulkan: return "Vulkan";
         case Backend::D3D12:  return "D3D12";
-        case Backend::D3D11:  return "D3D11";
         default:              return "Unknown";
     }
 }
@@ -76,17 +71,6 @@ std::unique_ptr<IRHIDevice> CreateDevice(Backend backend) {
         auto device = std::make_unique<d3d12::D3D12Device>();
         if (!device->Initialize()) {
             FailCreateDevice(backend, "设备初始化失败");
-        }
-        GetThreadAffinity().Claim();
-        return device;
-    }
-#endif
-#if defined(HE_RHI_D3D11)
-    // D3D11 后端：不满足最低运行环境时 Initialize 返回 false，原因已打日志
-    if (backend == Backend::D3D11) {
-        auto device = std::make_unique<d3d11::D3D11Device>();
-        if (!device->Initialize()) {
-            FailCreateDevice(backend, "设备初始化失败（原因见上方日志）");
         }
         GetThreadAffinity().Claim();
         return device;
@@ -120,14 +104,6 @@ Backend ResolveBackendFromEnv() {
         return Backend::D3D12;
 #else
         HE_CORE_WARN("HE_RHI_BACKEND=d3d12 只在 Windows 可用，回退 Vulkan");
-        return Backend::Vulkan;
-#endif
-    }
-    if (s == "d3d11" || s == "dx11") {
-#if defined(_WIN32)
-        return Backend::D3D11;
-#else
-        HE_CORE_WARN("HE_RHI_BACKEND=d3d11 只在 Windows 可用，回退 Vulkan");
         return Backend::Vulkan;
 #endif
     }

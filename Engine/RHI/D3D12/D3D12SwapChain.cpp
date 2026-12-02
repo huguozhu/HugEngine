@@ -357,7 +357,7 @@ D3D12_CPU_DESCRIPTOR_HANDLE D3D12SwapChain::GetCurrentRtv() const {
 //        capture_frame3.png
 //
 //  【为什么必须在 Present 之前】FLIP_DISCARD 交换链在 Present 之后内容未定义，
-//  之后读到的永远是空缓冲（在 D3D11 后端上踩过这个坑）。
+//  之后读到的永远是空缓冲（早年后端上踩过这个坑）。
 //
 //  【P8】PNG 写出与环境变量解析已抽到 RHI 层（RHI/ScreenCapture.h），
 //  Vulkan 后端走同一份代码 ⇒ 两后端的文件名与像素格式一致，便于逐像素对比。

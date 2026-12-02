@@ -1403,7 +1403,7 @@ bool D3D12PipelineState::Initialize(D3D12Device* device, const PipelineStateDesc
     if (haveDxil && elems.empty()) {
         // 从 DXIL 反射输入签名。
         //
-        // 【为什么不用 D3DReflect】`d3dcompiler.lib` 的 D3DReflect 是为 DXBC 设计的，
+        // 【为什么不用 D3DReflect】`d3dcompiler.lib` 的 D3DReflect 面向旧的字节码容器，
         // 对 SM 6.x 的 DXIL 解析不出输入签名（实测 InputParameters 恒为 0）。
         // 必须用 DXC 配套的 `IDxcUtils::CreateReflection`（dxcompiler.dll）。
         ComPtr<IDxcUtils> dxcUtils;

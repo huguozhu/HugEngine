@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""binding_audit.py — C++/Shader 绑定契约的反射对账（Vulkan / DX12 / DX11）
+"""binding_audit.py — C++/Shader 绑定契约的反射对账（Vulkan / DX12）
 
 背景
 ====
@@ -8,8 +8,7 @@ C++/Slang 共享契约（ShaderTypes/GPUBindings.slang）里的 kGPUBinding_* �
 
   · DX12：`[[vk::binding]]` 被忽略；Slang 把资源按**声明顺序**在每个 register
     bank（t/s/b/u）内从 0 递增分配，`space` 也被紧凑重排（Vulkan set 1 → space 0）。
-  · DX11：连 `space` 都没有（SM5.1 的 space 属 D3D12），且寄存器上限很小
-    （b0–b13 / s0–s15 / u0–u7 / t0–t127）。
+      （b0–b13 / s0–s15 / u0–u7 / t0–t127）。
 
 所以「一份源码三后端共用」成立的前提是：**D3D 侧按反射绑、不按 kGPUBinding_* 猜**。
 本脚本就是这条前提的验收器：逐 shader × 逐后端编译一次，把三列落点摆在一起，
@@ -19,8 +18,7 @@ C++/Slang 共享契约（ShaderTypes/GPUBindings.slang）里的 kGPUBinding_* �
      （常量改了、shader 没同步，或者解析出的名字与反射对不上）；
   2. 同一个 shader 里两个资源占用同一个 (set, binding)（Vulkan 要求唯一）；
   3. 资源没有显式 `[[vk::binding]]`（等于让 Slang 自动分配，跨编译器不稳定）；
-  4. DX11 侧超出寄存器上限（b13/s15/u7/t127）；
-  5. RHI 镜像常量（Engine/RHI/RHI/Types.h）与共享契约的数值不一致。
+    5. RHI 镜像常量（Engine/RHI/RHI/Types.h）与共享契约的数值不一致。
 
 用法
 ====
@@ -76,10 +74,9 @@ STAGE_MAP = {
 BACKENDS = {
     "vk": ("spirv", ".spv"),
     "dx12": ("hlsl", ".hlsl"),
-    "dx11": ("dxbc", ".dxbc"),
 }
 
-# 反射里的 kind → D3D register bank（DX11/DX12 通用；DX11 的 kind 名与 DX12 一致）
+# 反射里的 kind → D3D register bank
 KIND_TO_BANK = {
     "shaderResource": "t",
     "samplerState": "s",
@@ -88,24 +85,15 @@ KIND_TO_BANK = {
     "unorderedAccess": "u",
 }
 
-# DX11 的寄存器上限（D3D11 FL11_0；b 的上限是 14 个常量缓冲）
-DX11_LIMITS = {"b": 14, "s": 16, "u": 8, "t": 128}
 
 # 共享契约里允许定义 bindings/constants 的切片（GPU_CONST 可以出现在其中任一文件）
 CONST_SLICE_GLOBS = ["ShaderTypes/*.slang", "ShaderTypes/PushConstants/*.slang"]
 
-# 每个后端编译时由 CMake 传入的宏（见 Engine/Shader/CMakeLists.txt 的 Dxil/Dxbc 规则）。
-# 合并 D3D11/D3D12 之后，同一资源在不同分支里有**不同的 vk::binding**：
-#   #if defined(HE_SHADER_D3D11)
-#   [[vk::binding(kGPUBinding_NB_InstanceTransforms, ...)]] ... u_InstanceTransforms;
-#   #else
-#   [[vk::binding(kGPUBinding_BindlessSSBO, ...)]] ... u_InstanceTransforms[256] : register(...);
-#   #endif
-# 所以解析源码时必须按目标过滤条件编译分支，否则会拿 D3D11 的编号去和 Vulkan 反射比对。
+# 每个后端编译时由 CMake 传入的宏（见 Engine/Shader/CMakeLists.txt 的 Dxil 规则）。
+# 解析源码时必须按目标过滤条件编译分支，否则会拿其它分支的编号去和 Vulkan 反射比对。
 TARGET_DEFINES = {
     "vk":   set(),
     "dx12": {"HE_SHADER_HLSL", "HE_SHADER_D3D12", "HE_NO_TEX", "HE_BYPASS_MATRIX"},
-    "dx11": {"HE_SHADER_HLSL", "HE_SHADER_D3D11"},
 }
 
 RE_COND = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
@@ -426,7 +414,7 @@ def compile_and_reflect(slangc: str, src: Path, shaders_dir: Path, target: str,
     refl = workdir / (tag + ".json")
     cmd = [slangc, str(src), "-target", BACKENDS[target][0],
            "-entry", entry, "-stage", stage]
-    # 与 CMake 的 Dxil/Dxbc 规则用同一组宏：不同分支的声明不同（见 TARGET_DEFINES）
+    # 与 CMake 的 Dxil 规则用同一组宏：不同分支的声明不同（见 TARGET_DEFINES）
     for d in sorted(TARGET_DEFINES.get(target, set())):
         cmd.append("-D" + d)
     cmd += ["-I", str(shaders_dir), "-o", str(out),
@@ -512,22 +500,13 @@ def analyze(results: list[ShaderResult]) -> tuple[list[dict], list[str], list[st
         if vk and not vk.ok:
             errors.append(f"[vk 编译失败] {r.shader}: {vk.error}")
 
-        # 每个后端的失败都单独记录（D3D 后端缺能力是正常现象，算提示不算错误）
-        for t in ("dx12", "dx11"):
-            b = r.backends.get(t)
-            if b and not b.ok:
-                if t == "dx11":
-                    # DX11 的真实链路是 slangc → ShaderToDxil（注入语义/循环属性）→ fxc，
-                    # 这里只跑原始 slangc，缺语义的错误属于预期，不代表后端编不过。
-                    notes.append(f"[dx11 原始 slangc 失败（真实链路会经 ShaderToDxil 补语义）] "
-                                 f"{r.shader}: {b.error}")
-                elif t == "dx12":
-                    # DX12 的寄存器由 ShaderToDxil 按 vk::binding 重排（t/s/u = binding，
-                    # 描述符集 CB = b(8+binding)），这里只反映 Slang 原始输出的形态。
-                    notes.append(f"[dx12 原始 slangc 失败（真实链路会经 ShaderToDxil 重排寄存器）] "
-                                 f"{r.shader}: {b.error}")
-                else:
-                    notes.append(f"[{t} 不支持/编译失败] {r.shader}: {b.error}")
+        # D3D 后端的失败单独记录（缺少能力是正常现象，算提示不算错误）
+        dx12b = r.backends.get("dx12")
+        if dx12b and not dx12b.ok:
+            # DX12 的寄存器由 ShaderToDxil 按 vk::binding 重排（t/s/u = binding，
+            # 描述符集 CB = b(8+binding)），这里只反映 Slang 原始输出的形态。
+            notes.append(f"[dx12 原始 slangc 失败（真实链路会经 ShaderToDxil 重排寄存器）] "
+                         f"{r.shader}: {dx12b.error}")
 
         src_by_name = {s.name: s for s in r.source}
 
@@ -567,12 +546,10 @@ def analyze(results: list[ShaderResult]) -> tuple[list[dict], list[str], list[st
                 else:
                     used_slots[exp] = (name, src.type_kw, src.is_array)
 
-        # ── 3. 三列并排 ──
+        # ── 3. 两列并排 ──
         dx12 = r.backends.get("dx12")
-        dx11 = r.backends.get("dx11")
         names = sorted(set(src_by_name) | set(vk.params if vk and vk.ok else {})
-                       | set(dx12.params if dx12 and dx12.ok else {})
-                       | set(dx11.params if dx11 and dx11.ok else {}))
+                       | set(dx12.params if dx12 and dx12.ok else {}))
 
         for name in names:
             src = src_by_name.get(name)
@@ -582,24 +559,15 @@ def analyze(results: list[ShaderResult]) -> tuple[list[dict], list[str], list[st
                 "vk_set": src.set_value if src else "",
                 "vk_binding": src.binding_value if src else "",
                 "dx12_space": "", "dx12_reg": "", "dx12_bank": "",
-                "dx11_slot": "", "dx11_bank": "",
                 "note": "",
             }
             if dx12 and dx12.ok and name in dx12.params:
                 b = dx12.params[name]
                 bank = KIND_TO_BANK.get(b["kind"], "?")
                 row.update(dx12_space=b["space"], dx12_reg=b["index"], dx12_bank=bank)
-            if dx11 and dx11.ok and name in dx11.params:
-                b = dx11.params[name]
-                bank = KIND_TO_BANK.get(b["kind"], "?")
-                row.update(dx11_slot=b["index"], dx11_bank=bank)
-                limit = DX11_LIMITS.get(bank)
-                if limit is not None and b["index"] >= limit:
-                    errors.append(f"[DX11 超限] {r.shader}: {name} 落在 {bank}{b['index']}，"
-                                  f"超过 {bank}0–{bank}{limit - 1}")
             if name in r.push_constants:
                 row["note"] = "push constant（Vulkan 无 binding；DX 侧降级为 cbuffer）"
-            elif row["dx12_reg"] == "" and row["dx11_slot"] == "":
+            elif row["dx12_reg"] == "":
                 row["note"] = "仅 Vulkan（D3D 反射里没有，或被裁掉/该后端无此资源）"
             elif src is None:
                 row["note"] = "无显式 vk::binding"
@@ -628,15 +596,15 @@ def write_report(out_dir: Path, results: list[ShaderResult], rows: list[dict],
 
     # ── Markdown（人读）──
     with open(out_dir / "contract.md", "w", encoding="utf-8") as f:
-        f.write("# Shader 绑定契约对账（Vulkan / DX12 / DX11）\n\n")
+        f.write("# Shader 绑定契约对账（Vulkan / DX12）\n\n")
         f.write("> 由 `Tools/shader/binding_audit.py` 生成。Vulkan 列的来源是源码里的\n")
         f.write("> `[[vk::binding(常量, 常量)]]`（契约）；D3D 两列是 Slang 反射出的**实际**落点。\n")
         f.write("> 注意：DX12 的 `space` 与 `register` 都由声明顺序决定，**不保证**等于 Vulkan 的 set/binding。\n\n")
-        f.write("| shader | 资源 | vk set | vk binding | dx12 space | dx12 reg | dx11 slot | 备注 |\n")
-        f.write("|---|---|---:|---:|---:|---|---:|---|\n")
+        f.write("| shader | 资源 | vk set | vk binding | dx12 space | dx12 reg | 备注 |\n")
+        f.write("|---|---|---:|---:|---:|---|---|\n")
         for r in rows:
             f.write("| `{shader}` | `{resource}` | {vk_set} | {vk_binding} | {dx12_space} | "
-                    "{dx12_bank}{dx12_reg} | {dx11_bank}{dx11_slot} | {note} |\n".format(**r))
+                    "{dx12_bank}{dx12_reg} | {note} |\n".format(**r))
 
         if errors:
             f.write("\n## 契约问题（会导致绑定错位，必须修）\n\n")
@@ -664,11 +632,11 @@ def write_report(out_dir: Path, results: list[ShaderResult], rows: list[dict],
 def main(argv: list[str]) -> int:
     here = Path(__file__).resolve()
     repo = here.parents[2]                     # Tools/shader/x.py → 仓库根
-    ap = argparse.ArgumentParser(description="Shader 绑定契约对账（Vulkan/DX12/DX11）")
+    ap = argparse.ArgumentParser(description="Shader 绑定契约对账（Vulkan/DX12）")
     ap.add_argument("--shaders", default=str(repo / "Engine" / "Shader" / "Shaders"),
                     help="Shaders 根目录（默认 Engine/Shader/Shaders）")
     ap.add_argument("--slangc", default=None, help="slangc 路径（默认查 VULKAN_SDK / PATH）")
-    ap.add_argument("--targets", default="vk,dx12,dx11", help="要跑的后端，逗号分隔")
+    ap.add_argument("--targets", default="vk,dx12", help="要跑的后端，逗号分隔")
     ap.add_argument("--only", default=None, help="只处理路径里包含该子串的 shader")
     ap.add_argument("--limit", type=int, default=0, help="只处理前 N 个入口（调试用）")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 2),

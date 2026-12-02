@@ -98,7 +98,6 @@ HardRasterFragOut fragmentMain(HardRasterFragIn input) {
     //     T = normalize(ddx(P) − N·(N·ddx(P)))、B = cross(N, T)
     //   这是无切线的常见近似；中性贴图 (0.5,0.5,1) 解出的 nTex = (0,0,1) ⇒ 原样返回 N。
     //   compute 路径（软光栅）没有 quad 语义，故这里只在片元里做。
-#if !defined(HE_SHADER_D3D11)
     if (matArrayEnabled != 0u) {
         const uint nLayer = u_Materials[min(input.materialID, materialCount - 1u)].bindlessTextureBase;
         float3 nTex = u_MatNormalArray.SampleGrad(u_MatNormalArraySamp,
@@ -113,7 +112,6 @@ HardRasterFragOut fragmentMain(HardRasterFragIn input) {
             normal = normalize(normal + nTex * 0.5f);
         }
     }
-#endif
 
     // ── 【T8 排查】debugView == 1：品红平涂 ──
     //   把 albedo 强制成纯黑（过光照后仍接近黑），画面里**任何明亮的区域**就是"没有几何"的孔洞

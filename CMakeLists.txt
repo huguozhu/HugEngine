@@ -86,10 +86,8 @@ option(HUGENGINE_RHI_VULKAN      "Enable Vulkan backend" ON)
 # D3D 后端只在 Windows 上可用；非 Windows 平台即使打开也会被忽略
 if(HUGENGINE_PLATFORM_MOBILE)
     option(HUGENGINE_RHI_D3D12   "Enable D3D12 backend (Windows only)" OFF)
-    option(HUGENGINE_RHI_D3D11   "Enable D3D11 backend (Windows only)" OFF)
 else()
     option(HUGENGINE_RHI_D3D12   "Enable D3D12 backend (Windows only)" ON)
-    option(HUGENGINE_RHI_D3D11   "Enable D3D11 backend (Windows only)" ON)
 endif()
 
 # Vulkan：Windows 用本机 SDK；鸿蒙用 NDK sysroot 里的 libvulkan + 头文件；
@@ -222,7 +220,7 @@ endforeach()
 #   ShaderToDxil*        ：HLSL 补丁工具与其单测（Tools/ShaderToDxil）
 # 放在 Engine 循环之后，确保这里的归属覆盖前面可能设置过的 FOLDER。
 foreach(_shader_target CompileShaders CompileShadersDxil CompileShadersDxbc AuditShaderBindings
-                       ShaderToDxil ShaderToDxilTests)
+                       ShaderToDxil)
     if(TARGET ${_shader_target})
         set_target_properties(${_shader_target} PROPERTIES FOLDER "CompileShader")
     endif()

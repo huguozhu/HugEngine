@@ -70,7 +70,7 @@ try {
     }
 
     if (-not $SkipAudit) {
-        Invoke-Step "shader 绑定契约对账（Vulkan / DX12 / DX11）" {
+        Invoke-Step "shader 绑定契约对账（Vulkan / DX12）" {
             cmake --build $BuildDir --config $Config --target AuditShaderBindings
         }
     }

@@ -3,9 +3,7 @@
 //
 //  职责：把 `slangc -target hlsl` 输出的 HLSL 文本处理成编译器能吃、且语义完整
 //        的 HLSL，再编译成字节码，最后写成一个 C++ 头文件（字节数组）。
-//    · 默认模式（D3D12）：调用 dxc 生成 DXIL（SM 6.6；顶点着色器用 6.8）。
-//    · --dxbc 模式（D3D11）：寄存器去掉 space 并重新分配，生成 DXBC（SM 5.0），
-//      并把「vk::binding → D3D11 槽位」绑定表附在 DXBC 之后（见 RHI/DxbcBindTable.h）。
+//    · 调用 dxc 生成 DXIL（SM 6.6；顶点着色器用 6.8）。
 //
 //  为什么需要这个工具（而不是直接 slangc -target dxil）：
 //    1. **uint8_t**：Slang 生成的 HLSL 里会出现 `vector<uint8_t,4>`，
@@ -16,13 +14,12 @@
 //       （顶点不进裁剪空间 ⇒ 画面全黑）⇒ 必须按成员名注入语义。
 //    3. **[loop]**：DXC 会对循环做激进展开，某些体积雾/后处理循环展开后
 //       编译时间爆炸 ⇒ 给 for 循环加 `[loop]` 属性抑制展开。
-//  补丁的落点：D3D12 与 D3D11 共用的部分（语义注入 / uint8_t / 实例号）以及 D3D11 专属
-//  部分（fxc 的循环与分支属性、寄存器重分配、绑定表）在 ShaderPatch.h / ShaderPatch.cpp；
+//  补丁的落点：共用部分（语义注入 / uint8_t / 实例号）在 ShaderPatch.h / ShaderPatch.cpp；
 //  D3D12 专属部分（SM 6.8 起始实例号、网格着色器签名、库目标 bindless 归位）留在本文件。
 //
 //  用法：
-//    ShaderToDxil [--dxbc] <input.hlsl> <entry> <stage> <output.h> <symbol> [profile]
-//    stage: vs / ps / cs / ms / as / lib（--dxbc 只支持 vs / ps / cs）
+//    ShaderToDxil <input.hlsl> <entry> <stage> <output.h> <symbol> [profile]
+//    stage: vs / ps / cs / ms / as / lib
 //    profile 缺省：vs→vs_6_8（T6：SV_StartInstanceLocation 需要 6.8），
 //                  其余 ps/cs/ms/as→6_6，lib→lib_6_6
 // ============================================================================
@@ -30,7 +27,6 @@
 #include "ShaderPatch.h"
 
 #include <windows.h>
-#include <d3dcompiler.h>   // D3DCompile：进程内生成 DXBC（d3dcompiler_47）
 
 #include <cctype>
 #include <cstdio>
@@ -242,149 +238,7 @@ static void PatchMeshSignature(std::string& s, const std::string& entry) {
 }
 
 // ---------------------------------------------------------------------------
-//  D3D11（--dxbc）：补丁 + 寄存器重新分配
-// ---------------------------------------------------------------------------
-static int RunDxbc(const char* input, const char* entry, const char* stage,
-                   const char* output, const char* symbol) {
-    using namespace shaderpatch;
-    const std::string st = stage;
-    if (st != "vs" && st != "ps" && st != "cs") {
-        std::fprintf(stderr, "ShaderToDxil --dxbc: 不支持的阶段 %s（只支持 vs / ps / cs）\n", stage);
-        return 1;
-    }
-
-    std::string src;
-    if (!ReadFile(input, src)) {
-        std::fprintf(stderr, "ShaderToDxil: 无法读取 %s\n", input);
-        return 1;
-    }
-
-    // 补丁（insertLoop 决定是否给最外层循环加 [loop]）+ 寄存器重新分配；寄存器问题直接失败
-    const std::string hlslPath = std::string(output) + ".hlsl";
-    std::vector<LoopSite> noLoopSites;   // fxc 报 X3531 的循环：这些位置不加 [loop]
-    bool forceBranch = false;            // fxc 报 flattened side effect 后：所有 if 加 [branch] 重编
-    auto buildPatched = [&](bool insertLoop, D3D11RegisterResult& regs) -> bool {
-        std::string patched = InjectSemantics(src, st == "vs");
-        PatchUint8(patched);
-        PatchLoopsFxc(patched, insertLoop, &noLoopSites);
-        if (forceBranch) PatchBranchesFxc(patched);
-        if (st == "vs") PatchInstanceId(patched);
-        // fxc 按行主序读结构化缓冲里的矩阵：读取处补 transpose（无法修正的情况只告警）
-        for (const std::string& p : PatchStructuredMatricesFxc(patched)) {
-            if (insertLoop) std::fprintf(stderr, "ShaderToDxil --dxbc: %s 警告：%s\n", input, p.c_str());
-        }
-        regs = PatchRegistersD3D11(patched, st == "ps");
-        if (!WriteFile(hlslPath.c_str(), regs.hlsl)) {
-            std::fprintf(stderr, "ShaderToDxil: 无法写临时 HLSL %s\n", hlslPath.c_str());
-            return false;
-        }
-        if (!regs.errors.empty()) {
-            std::fprintf(stderr, "ShaderToDxil --dxbc: %s 无法用于 D3D11（%zu 处寄存器问题）：\n",
-                         input, regs.errors.size());
-            for (const auto& e : regs.errors) std::fprintf(stderr, "    %s\n", e.c_str());
-            return false;
-        }
-        return true;
-    };
-    // 进程内调用 fxc（d3dcompiler_47）。
-    // 源文件名传补丁后的 HLSL 路径；HLSL 里保留了 Slang 生成的 `#line N "xxx.slang"`，
-    // 所以报错位置直接是 Slang 源文件与行号，不用再人工对照中间 HLSL。
-    // 不加 D3DCOMPILE_ENABLE_STRICTNESS：严格模式会强制展开带 break 的循环（X3511）。
-    const std::string profile = st + "_5_0";
-    std::string diagnostics;   // 本次编译的错误 / 警告文本
-    auto compile = [&](const std::string& hlsl, ID3DBlob*& code) -> bool {
-        ID3DBlob* errors = nullptr;
-        code = nullptr;
-        const HRESULT hr = D3DCompile(hlsl.data(), hlsl.size(), hlslPath.c_str(), nullptr, nullptr, entry,
-                                      profile.c_str(), D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &code, &errors);
-        diagnostics = errors ? static_cast<const char*>(errors->GetBufferPointer()) : "";
-        if (errors) errors->Release();
-        if (FAILED(hr) || !code) {
-            if (code) { code->Release(); code = nullptr; }
-            return false;
-        }
-        return true;
-    };
-
-    // 从 fxc 的报错里取出所有 X3531 的位置（形如 `path(119,16-22): error X3531: ...`）
-    auto x3531Sites = [&]() {
-        std::vector<LoopSite> sites;
-        std::istringstream lines(diagnostics);
-        std::string l;
-        while (std::getline(lines, l)) {
-            if (l.find("X3531") == std::string::npos) continue;
-            const size_t colon = l.find("): error");
-            const size_t paren = (colon == std::string::npos) ? colon : l.rfind('(', colon);
-            if (paren == std::string::npos) continue;
-            sites.push_back({ l.substr(0, paren), std::atoi(l.c_str() + paren + 1) });
-        }
-        return sites;
-    };
-
-    D3D11RegisterResult regs;
-    ID3DBlob* code = nullptr;
-    bool ok = false;
-    // 整个重试流程最多跑两轮：第二轮只在第一轮报 flattened side effect 或 X3694 时进行（所有 if 加 [branch]）。
-    // 两者都是 fxc 把带 UAV 写入的分支展平造成的：前者无法展平而内部报错，后者展平后
-    // `if (线程号 == 0) 写同一地址` 变成所有线程都写，被判为写竞争
-    for (int round = 0; round < 2 && !ok; ++round) {
-        if (round == 1) {
-            if (diagnostics.find("flattened side effect") == std::string::npos &&
-                diagnostics.find("X3694") == std::string::npos) break;
-            std::fprintf(stderr, "ShaderToDxil --dxbc: %s 报 flattened side effect / X3694，所有 if 加 [branch] 后重编\n", input);
-            forceBranch = true;
-            noLoopSites.clear();
-        }
-        // 【逐循环重试】给最外层循环加 [loop] 是为了挡住 fxc 对动态边界循环的强制展开（X3511）；
-        // 但循环体里有隐式导数采样（Sample）且处在分支内的定长循环，fxc 必须展开它才能算导数，
-        // [loop] 反而让它报 X3531。每次把报 X3531 的循环位置加入「不加 [loop]」名单重编，
-        // 其余循环保留 [loop]，直到编过或不再出现新的 X3531 位置
-        for (int attempt = 0; attempt < 16; ++attempt) {
-            if (!buildPatched(true, regs)) return 1;
-            ok = compile(regs.hlsl, code);
-            if (ok) break;
-            const std::vector<LoopSite> sites = x3531Sites();
-            size_t added = 0;
-            for (const LoopSite& site : sites) {
-                bool known = false;
-                for (const LoopSite& k : noLoopSites) known = known || (k.line == site.line && k.file == site.file);
-                if (!known) { noLoopSites.push_back(site); ++added; }
-            }
-            if (added == 0) break;
-            std::fprintf(stderr, "ShaderToDxil --dxbc: %s 有 %zu 个循环必须展开（X3531），这些循环不加 [loop] 后重编\n",
-                         input, added);
-        }
-        // 兜底：仍然报 X3531（报错位置对不上插入的 [loop]）时，整个着色器都不加 [loop] 再试一次
-        if (!ok && diagnostics.find("X3531") != std::string::npos) {
-            std::fprintf(stderr, "ShaderToDxil --dxbc: %s 仍报 X3531，改为整体不加 [loop] 重编\n", input);
-            if (!buildPatched(false, regs)) return 1;
-            ok = compile(regs.hlsl, code);
-        }
-    }
-    // 失败时是错误，成功时是警告；都原样打印（每行就是「文件(行,列): 消息」）
-    if (!diagnostics.empty()) std::fprintf(stderr, "%s", diagnostics.c_str());
-    if (!ok) {
-        std::fprintf(stderr, "ShaderToDxil --dxbc: fxc 编译失败（%s）\n", input);
-        return 1;
-    }
-
-    // DXBC 容器之后附上绑定表（格式见 RHI/DxbcBindTable.h）
-    const auto* dxbcBegin = static_cast<const unsigned char*>(code->GetBufferPointer());
-    std::vector<unsigned char> bytes(dxbcBegin, dxbcBegin + code->GetBufferSize());
-    code->Release();
-    const size_t dxbcSize = bytes.size();
-    const std::vector<unsigned char> table = SerializeBindTable(regs.bindings);
-    bytes.insert(bytes.end(), table.begin(), table.end());
-
-    if (!WriteFile(output, MakeHeader(bytes, symbol))) {
-        std::fprintf(stderr, "ShaderToDxil: 无法写 %s\n", output);
-        return 1;
-    }
-    std::fprintf(stderr, "    DXBC: %s (%zu 字节 + 绑定表 %zu 项) -> %s\n",
-                 symbol, dxbcSize, regs.bindings.size(), output);
-    return 0;
-}
-
+//  D3D12：补丁 + 寄存器重分配
 // ---------------------------------------------------------------------------
 //  D3D12（默认）：补丁 + dxc
 // ---------------------------------------------------------------------------
@@ -496,14 +350,10 @@ static int RunDxil(const char* input, const char* entry, const char* stage,
 //  main
 // ---------------------------------------------------------------------------
 int main(int argc, char** argv) {
-    // 可选的第一个参数 --dxbc 选择 D3D11 模式，其余参数位置不变
-    const bool dxbc = (argc >= 2 && std::strcmp(argv[1], "--dxbc") == 0);
-    if (dxbc) { --argc; ++argv; }
-
     if (argc < 6) {
         std::fprintf(stderr,
-            "用法: ShaderToDxil [--dxbc] <input.hlsl> <entry> <stage> <output.h> <symbol> [profile]\n"
-            "  stage: vs / ps / cs / ms / as / lib（--dxbc 只支持 vs / ps / cs）\n");
+            "用法: ShaderToDxil <input.hlsl> <entry> <stage> <output.h> <symbol> [profile]\n"
+            "  stage: vs / ps / cs / ms / as / lib\n");
         return 1;
     }
     const char* input   = argv[1];
@@ -513,6 +363,5 @@ int main(int argc, char** argv) {
     const char* symbol  = argv[5];
     const char* profileArg = (argc >= 7) ? argv[6] : nullptr;
 
-    return dxbc ? RunDxbc(input, entry, stage, output, symbol)
-                : RunDxil(input, entry, stage, output, symbol, profileArg);
+    return RunDxil(input, entry, stage, output, symbol, profileArg);
 }

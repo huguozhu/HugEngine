@@ -17,7 +17,7 @@ struct ClearValue {
 };
 
 /// 【三后端统一的默认清除色】`BeginRenderPass` 不传 clear 指针时用它。
-/// 此前三个后端各用各的默认（Vulkan 深蓝 0.1/0.1/0.15、D3D11 / D3D12 纯黑），
+/// 此前三个后端各用各的默认（Vulkan 深蓝 0.1/0.1/0.15、D3D12 纯黑），
 /// 表现为"同一个样例换后端后背景色变了"。这里取 Vulkan 侧原有的取值作为唯一口径。
 constexpr ClearValue kDefaultClearValue = { {0.1f, 0.1f, 0.15f, 1.0f}, 1.0f, 0 };
 
@@ -134,7 +134,7 @@ public:
     //   但两趟在**同一个 render pass** 里：第一次的深度写必须对第二次的深度测试可见，
     //   Vulkan 要求在通道内插一条**带 `VK_DEPENDENCY_BY_REGION_BIT` 的子通道自依赖**，
     //   否则行为未定义（实测表现：第二趟的 `Equal` 全部不命中，硬像素 = 0）。
-    // 【默认实现】空操作：D3D11/D3D12 由驱动/PSO 在同一 render pass 内保证顺序，
+    // 【默认实现】空操作：D3D12 由驱动/PSO 在同一 render pass 内保证顺序，
     //   不需要显式依赖（后端若需要可各自 override）。
     virtual void RenderPassDepthReadAfterWrite() {}
 
@@ -219,12 +219,6 @@ public:
                                             IRHIBuffer* countBuffer, u64 countOffset,
                                             u32 maxDrawCount, u32 stride) = 0;
 
-    /// 【非 bindless 后端（D3D11）专用，其它后端为空操作】着色器在没有 bindless 的后端上用单个资源
-    /// 替代 bindless 数组（见 ShaderTypes.slang 的 kGPUBinding_NB_* 与 D3D11 后端实现规划 3.2）：
-    /// 声明在 set 0 的 `binding` 上的替代资源，本次及之后的绘制 / 派发取 bindless 堆里句柄 `handle`
-    /// 对应的资源（材质纹理按 kBindingNBMaterialTextures 给基址，4 张纹理 / 采样器依次取 handle..handle+3）。
-    /// 调用方在把句柄写进推送常量的同一处调用它即可，值一直有效直到被覆盖或下次 Begin。
-    virtual void SetNonBindlessHandle(u32 binding, u32 handle) { (void)binding; (void)handle; }
 
     // Push constants（小型常量数据，直接推送到 GPU 寄存器）
     virtual void BindDescriptorSet(u32 setIndex, DescriptorSetHandle set) = 0;

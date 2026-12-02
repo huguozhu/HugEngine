@@ -13,7 +13,7 @@
 //
 // 输入：深度 + 法线（GBuffer）；输出：单通道 AO
 
-#include "ShaderTypes.slang"    // HE_SAMPLE_L0（循环内对单 mip 纹理采样，D3D11 用 SampleLevel）
+#include "ShaderTypes.slang"    // HE_SAMPLE_L0（循环内对单 mip 纹理采样，）
 #include "FullscreenVS.slang"   // VSOutput / VSOutputWorldDir（接口唯一出处）
 
 [[vk::binding(0, 0)]] Texture2D<float>  u_Depth;
