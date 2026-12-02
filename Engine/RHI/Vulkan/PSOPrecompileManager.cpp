@@ -142,16 +142,6 @@ static VkFormat ToVkFormatLocal(Format fmt) {
     }
 }
 
-static VkShaderStageFlagBits ToVkShaderStage(ShaderStage stage) {
-    switch (stage) {
-    case ShaderStage::Vertex:            return VK_SHADER_STAGE_VERTEX_BIT;
-    case ShaderStage::Pixel:             return VK_SHADER_STAGE_FRAGMENT_BIT;
-    case ShaderStage::Compute:           return VK_SHADER_STAGE_COMPUTE_BIT;
-    case ShaderStage::Mesh:              return VK_SHADER_STAGE_MESH_BIT_EXT;
-    case ShaderStage::Amplification:     return VK_SHADER_STAGE_TASK_BIT_EXT;
-    default:                             return VK_SHADER_STAGE_VERTEX_BIT;
-    }
-}
 
 // ============================================================
 // Worker 线程主函数

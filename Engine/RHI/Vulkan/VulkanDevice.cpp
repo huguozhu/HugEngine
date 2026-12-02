@@ -1048,12 +1048,6 @@ std::unique_ptr<IRHISwapChain> VulkanDevice::CreateSwapChain(const SwapChainDesc
                                             m_GraphicsQueue, m_GraphicsFamily, desc);
 }
 
-// L4-3: read the command-stream switch (env var, off by default).
-static bool StreamModeFromEnv() {
-    const char* v = std::getenv("HE_RHI_COMMAND_STREAM");
-    return v && v[0] == '1';
-}
-
 std::unique_ptr<IRHICommandList> VulkanDevice::CreateCommandList(QueueType queue) {
     VkQueue vkQueue = m_GraphicsQueue;
     u32     family  = m_GraphicsFamily;

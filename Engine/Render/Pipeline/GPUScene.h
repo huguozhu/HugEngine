@@ -59,9 +59,9 @@ public:
     void CollectBatchedFromSnapshot(const FrameSceneSnapshot& snapshot,
                                     const std::vector<u32>& batchSnapshotIndices);
 
-    /// 快照条目 → GPU 剔除记录的转换（与旧 `FillObj` 逐字段对齐）。
-    /// 【为什么内联在头文件】单测要能在**不链接 HugEngineRHI** 的前提下验证它与旧 `FillObj`
-    /// 逐位一致（`GPUScene.cpp` 会拉进设备接口的实现符号）。
+    /// 快照条目 → GPU 剔除记录的转换（与收集侧字段一一对应）。
+    /// 【为什么内联在头文件】单测要能在**不链接 HugEngineRHI** 的前提下验证转换逻辑
+    /// （`GPUScene.cpp` 会拉进设备接口的实现符号）。
     [[nodiscard]] static GPUSceneObject MakeObjectRecord(const SnapshotDrawItem& item) {
         GPUSceneObject o{};
         o.localToWorld    = item.object.worldMatrix;   // 快照里已是世界矩阵

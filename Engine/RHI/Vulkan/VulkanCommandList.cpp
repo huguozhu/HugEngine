@@ -277,12 +277,6 @@ void VulkanCommandList::DrawOverlay() {
 // Begin / End
 // ============================================================
 
-// 【L4-3】命令流模式开关：环境变量 HE_RHI_COMMAND_STREAM=1 时开启（默认关闭）
-static bool StreamModeFromEnv() {
-    const char* v = std::getenv("HE_RHI_COMMAND_STREAM");
-    return v && v[0] == '1';
-}
-
 void VulkanCommandList::Begin() {
     // L4-3: replay lists run on the submit thread; normal lists on the render thread.
     if (m_IsReplayList) { HE_ASSERT_SUBMIT_THREAD(); } else { HE_ASSERT_RENDER_THREAD(); }

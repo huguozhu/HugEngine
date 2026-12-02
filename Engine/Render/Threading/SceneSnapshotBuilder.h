@@ -109,7 +109,7 @@ public:
 
     // ── 物体（T1.2b）──────────────────────────────────────────────
 
-    /// 单个组件 → 一条 draw item 的映射（与 `GPUScene::Collect` 的 `FillObj` 逐字段对齐）。
+    /// 单个组件 → 一条 draw item 的映射（与 `GPUScene` 的记录字段逐字段对齐）。
     /// 【为什么把它单独暴露成模板】组件存储按**精确类型**分桶（`ForEach<T>` 用 `type_index`），
     /// 所以"假组件"派生自 `CubeComponent` 也进不了同一桶 ⇒ 遍历部分无法单测。
     /// 把映射抽成模板后，单测可以用一个只提供 `GetIndexCount()/GetBounds()/materialID` 的假类型
@@ -165,7 +165,7 @@ public:
         if constexpr (std::is_base_of_v<he::MeshComponent, TComponent>) {
             FillObjectData(item.object, MakePBRMaterial(comp));
         }
-        item.visibilityFlags   = 1u;                 // 与 `FillObj` 一致（"可见"，剔除在渲染线程做）
+        item.visibilityFlags   = 1u;                 // 与 GPU 剔除记录一致（"可见"，剔除在渲染线程做）
         // 网格组件类别 + 阴影投射标记（第③段第 2/3 批）：口径与各消费侧的旧遍历范围逐条一致。
         // `ForEach<T>` 按**精确类型**分桶，故这里的 if constexpr 链就是"这个条目来自哪一类组件"。
         if constexpr (std::is_same_v<TComponent, he::MeshComponent>)      item.meshClass = SnapshotMeshClass::Base;

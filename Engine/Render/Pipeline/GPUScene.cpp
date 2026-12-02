@@ -49,18 +49,6 @@ void GPUScene::Shutdown() {
     m_Initialized = false;
 }
 
-static void FillObj(GPUSceneObject& o, const float4x4& wm, const AABB& b, u32 idx) {
-    o.localToWorld = wm;
-    o.boundsMin=float4(b.min,0);
-    o.boundsMax=float4(b.max,0);
-    o.objectID=idx;
-    o.visibilityFlags=1;
-    o.meshIndex=0;
-    o.indexCount=0;
-    o.firstIndex=0;
-    o.vertexOffset=0;
-    // 由 MeshBatcher 填充;
-}
 
 // 阶段 1 第③段：`Collect(world, sg, camera)` 过渡重载已删除 —— 调用方直接消费自己的快照。
 // 收集口径的唯一实现仍在 `SceneSnapshotBuilder::BuildObjects`。

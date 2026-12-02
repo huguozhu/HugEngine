@@ -2605,7 +2605,6 @@ DescriptorSetHandle D3D12Device::AllocateDescriptorSet(DescriptorSetLayoutHandle
 }
 
 // ---- UpdateDescriptorSet：把资源写进 set 对应的堆槽位 ----
-static D3D12_SRV_DIMENSION SrvDimFor(DescriptorType) { return D3D12_SRV_DIMENSION_BUFFER; }
 
 // ---------------------------------------------------------------------------
 //  把资源写进描述符集对应的堆槽位
